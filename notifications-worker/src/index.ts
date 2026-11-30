@@ -1,5 +1,5 @@
 interface Env {
-  API_BASE_URL: string;
+  API: Fetcher;
   NOTIFICATIONS_SERVICE_TOKEN: string;
   FIREBASE_SERVICE_ACCOUNT: string;
 }
@@ -113,12 +113,11 @@ async function sendFcm(
 }
 
 async function evaluate(env: Env): Promise<DueNotification[]> {
-  const response = await fetch(
-    `${env.API_BASE_URL}/internal/notifications/evaluate`,
-    {
+  const response = await env.API.fetch(
+    new Request("https://lextari-api/internal/notifications/evaluate", {
       method: "POST",
       headers: { "X-Notifications-Token": env.NOTIFICATIONS_SERVICE_TOKEN },
-    },
+    }),
   );
   if (!response.ok) {
     console.error(`Notification evaluation failed: ${response.status}`);
@@ -129,9 +128,8 @@ async function evaluate(env: Env): Promise<DueNotification[]> {
 }
 
 async function acknowledge(env: Env, notification: DueNotification): Promise<void> {
-  const response = await fetch(
-    `${env.API_BASE_URL}/internal/notifications/ack`,
-    {
+  const response = await env.API.fetch(
+    new Request("https://lextari-api/internal/notifications/ack", {
       method: "POST",
       headers: {
         "X-Notifications-Token": env.NOTIFICATIONS_SERVICE_TOKEN,
@@ -141,7 +139,7 @@ async function acknowledge(env: Env, notification: DueNotification): Promise<voi
         user_id: notification.user_id,
         problem: notification.problem,
       }),
-    },
+    }),
   );
   if (!response.ok) {
     console.error(`Notification acknowledgement failed: ${response.status}`);

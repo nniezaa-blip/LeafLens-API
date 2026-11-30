@@ -9,7 +9,7 @@
   "triggers": {
     "crons": ["* * * * *"]
   },
-  "vars": {
-    "API_BASE_URL": "https://lextari-api.danialsanusi.com"
-  }
+  "services": [
+    { "binding": "API", "service": "lextari-api" }
+  ]
 }
