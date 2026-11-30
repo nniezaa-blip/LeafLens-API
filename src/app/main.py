@@ -42,12 +42,13 @@ def create_app() -> FastAPI:
     app.add_exception_handler(LextariError, lextari_error_handler)  # type: ignore[arg-type]
 
     # Routers
-    from app.routers import devices, health, push, rpc, telemetry, ws
+    from app.routers import devices, health, internal_notifications, push, rpc, telemetry, ws
 
     app.include_router(devices.router)
     app.include_router(telemetry.router)
     app.include_router(health.router)
     app.include_router(push.router)
+    app.include_router(internal_notifications.router)
     app.include_router(rpc.router)
     app.include_router(ws.router)
 

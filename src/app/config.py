@@ -30,6 +30,7 @@ class Settings:
     debug: bool = False
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
     ws_poll_interval: int = 1
+    notifications_service_token: str = ""
 
     @property
     def jwks_url(self) -> str:
@@ -63,6 +64,7 @@ class Settings:
             debug=_as_bool(read("DEBUG", "false")),
             cors_origins=_as_tuple(read("CORS_ORIGINS", "http://localhost:3000")),
             ws_poll_interval=poll_interval,
+            notifications_service_token=read("NOTIFICATIONS_SERVICE_TOKEN"),
         )
 
 
