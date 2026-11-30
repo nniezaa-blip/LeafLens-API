@@ -48,3 +48,10 @@ class PushPreferenceRequest(BaseModel):
     """Whether the user wants plant alerts."""
 
     enabled: bool
+
+
+class NotificationAckRequest(BaseModel):
+    """A notification delivery acknowledgement from the sender Worker."""
+
+    user_id: str
+    problem: str
