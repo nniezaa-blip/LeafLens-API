@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lextari-notifications",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "vars": {
+    "API_BASE_URL": "https://lextari-api.danialsanusi.com"
+  }
+}
