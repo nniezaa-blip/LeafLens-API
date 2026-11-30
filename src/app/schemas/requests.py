@@ -35,3 +35,16 @@ class RPCRequest(BaseModel):
     params: dict[str, object] | None = None
     twoway: bool = False
     timeout: int = 5000
+
+
+class PushTokenRequest(BaseModel):
+    """FCM registration token for one device."""
+
+    token: str
+    platform: str = "android"
+
+
+class PushPreferenceRequest(BaseModel):
+    """Whether the user wants plant alerts."""
+
+    enabled: bool
