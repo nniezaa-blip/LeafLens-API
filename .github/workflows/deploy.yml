@@ -79,7 +79,7 @@ jobs:
 
       - name: Push runtime secrets
         run: |
-          for SECRET_NAME in FAVORIOT_READ_ONLY_API_KEY FAVORIOT_READ_WRITE_API_KEY; do
+          for SECRET_NAME in FAVORIOT_READ_ONLY_API_KEY FAVORIOT_READ_WRITE_API_KEY NOTIFICATIONS_SERVICE_TOKEN; do
             python3 -c 'import json,os,sys; print(json.dumps({"name":sys.argv[1],"text":os.environ[sys.argv[1]],"type":"secret_text"}))' "$SECRET_NAME" \
               | curl -sS -X PUT \
                   "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/lextari-api/secrets" \
@@ -91,3 +91,49 @@ jobs:
         env:
           FAVORIOT_READ_ONLY_API_KEY: ${{ secrets.FAVORIOT_READ_ONLY_API_KEY }}
           FAVORIOT_READ_WRITE_API_KEY: ${{ secrets.FAVORIOT_READ_WRITE_API_KEY }}
+          NOTIFICATIONS_SERVICE_TOKEN: ${{ secrets.NOTIFICATIONS_SERVICE_TOKEN }}
+
+  deploy-notifications:
+    needs: deploy-api
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: notifications-worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bunx tsc --noEmit
+
+      - name: Deploy Worker
+        run: bunx wrangler deploy
+
+      - name: Push notification secrets
+        run: |
+          for SECRET_NAME in FIREBASE_SERVICE_ACCOUNT NOTIFICATIONS_SERVICE_TOKEN; do
+            python3 -c 'import json,os,sys; print(json.dumps({"name":sys.argv[1],"text":os.environ[sys.argv[1]],"type":"secret_text"}))' "$SECRET_NAME" \
+              | curl -sS -X PUT \
+                  "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/lextari-notifications/secrets" \
+                  -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+                  -H 'content-type: application/json' \
+                  --data-binary @- \
+              | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('success') else 1)"
+          done
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NOTIFICATIONS_SERVICE_TOKEN: ${{ secrets.NOTIFICATIONS_SERVICE_TOKEN }}
