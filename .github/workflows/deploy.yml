@@ -74,6 +74,9 @@ jobs:
       - name: Install dependencies
         run: uv sync
 
+      - name: Apply push schema
+        run: npx --yes wrangler d1 execute lextari --remote --file=migrations/0002_push_tokens.sql
+
       - name: Deploy Worker
         run: uv run pywrangler deploy
 
