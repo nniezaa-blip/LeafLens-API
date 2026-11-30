@@ -10,7 +10,9 @@ from app.db.d1 import execute, query_all, query_first
 from app.services.devices import resolve_user_devices
 from app.services.ghs import compute_health_score
 from app.services.telemetry import (
+    HEALTH_STALE_AFTER_MS,
     SENSOR_KEYS,
+    SnapshotReading,
     read_latest_snapshot_with_timestamps,
     snapshot_is_stale,
 )
@@ -21,6 +23,8 @@ logger = logging.getLogger(__name__)
 COOLDOWN_SECONDS = 6 * 60 * 60
 HEALTH_TRIGGER_SCORE = 50.0
 HEALTH_KEYS = ("soil_moisture", "temperature", "humidity")
+DEVICE_OFFLINE_AFTER_MS = HEALTH_STALE_AFTER_MS
+DEVICE_OFFLINE_PROBLEM = "device_offline"
 
 
 def _reading(snapshot: dict[str, Any], key: str) -> float | None:
@@ -65,6 +69,36 @@ def notification_problem(snapshot: dict[str, Any], score: float) -> tuple[str, s
     return None
 
 
+def _format_silence(duration_ms: int) -> str:
+    minutes = max(duration_ms // 60_000, 1)
+    if minutes < 60:
+        return f"{minutes} minute{'s' if minutes != 1 else ''}"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours} hour{'s' if hours != 1 else ''}"
+    days = hours // 24
+    return f"{days} day{'s' if days != 1 else ''}"
+
+
+def offline_problem(
+    snapshot: dict[str, SnapshotReading],
+    *,
+    now_ms: int,
+) -> tuple[str, str, str] | None:
+    """Return an alert when no sensor has reported within the stale window."""
+    if not snapshot:
+        return None
+    newest_ms = max(reading.recorded_at_ms for reading in snapshot.values())
+    silence_ms = now_ms - newest_ms
+    if silence_ms < DEVICE_OFFLINE_AFTER_MS:
+        return None
+    return (
+        DEVICE_OFFLINE_PROBLEM,
+        "Sensor is offline",
+        f"No readings for {_format_silence(silence_ms)}. Check the sensor and connection.",
+    )
+
+
 def _is_due(problem: str, state: dict[str, Any] | None, now: int) -> bool:
     if state is None:
         return True
@@ -85,6 +119,18 @@ async def _tokens_by_user(db: Any) -> dict[str, list[str]]:
     return grouped
 
 
+async def _state_for(db: Any, user_id: str) -> dict[str, Any] | None:
+    return await query_first(
+        db,
+        "SELECT problem, last_sent_at FROM notification_state WHERE user_id = ?",
+        (user_id,),
+    )
+
+
+async def _delete_state(db: Any, user_id: str) -> None:
+    await execute(db, "DELETE FROM notification_state WHERE user_id = ?", (user_id,))
+
+
 async def _clear_state_if_healthy(
     db: Any,
     user_id: str,
@@ -93,13 +139,24 @@ async def _clear_state_if_healthy(
 ) -> None:
     if not healthy:
         return
-    state = await query_first(
-        db,
-        "SELECT problem, last_sent_at FROM notification_state WHERE user_id = ?",
-        (user_id,),
-    )
-    if state is not None:
-        await execute(db, "DELETE FROM notification_state WHERE user_id = ?", (user_id,))
+    if await _state_for(db, user_id) is not None:
+        await _delete_state(db, user_id)
+
+
+def _due_notification(
+    user_id: str,
+    tokens: list[str],
+    problem: tuple[str, str, str],
+) -> dict[str, Any]:
+    problem_key, title, body = problem
+    return {
+        "user_id": user_id,
+        "problem": problem_key,
+        "title": title,
+        "body": body,
+        "route": "/dashboard",
+        "tokens": tokens,
+    }
 
 
 async def evaluate_due_notifications(
@@ -110,7 +167,8 @@ async def evaluate_due_notifications(
     grouped = await _tokens_by_user(db)
     if not grouped:
         return []
-    now = int(datetime.now(UTC).timestamp())
+    now_ms = int(datetime.now(UTC).timestamp() * 1000)
+    now = now_ms // 1000
     notifications: list[dict[str, Any]] = []
     for user_id, tokens in grouped.items():
         try:
@@ -123,6 +181,11 @@ async def evaluate_due_notifications(
             devices,
             keys=SENSOR_KEYS,
         )
+        offline = offline_problem(snapshot, now_ms=now_ms)
+        if offline is not None:
+            if _is_due(offline[0], await _state_for(db, user_id), now):
+                notifications.append(_due_notification(user_id, tokens, offline))
+            continue
         if snapshot_is_stale(snapshot, HEALTH_KEYS):
             continue
         readings = {key: reading.value for key, reading in snapshot.items()}
@@ -139,24 +202,9 @@ async def evaluate_due_notifications(
         problem = notification_problem(snapshot, score)
         if problem is None:
             continue
-        problem_key, title, body = problem
-        state = await query_first(
-            db,
-            "SELECT problem, last_sent_at FROM notification_state WHERE user_id = ?",
-            (user_id,),
-        )
-        if not _is_due(problem_key, state, now):
+        if not _is_due(problem[0], await _state_for(db, user_id), now):
             continue
-        notifications.append(
-            {
-                "user_id": user_id,
-                "problem": problem_key,
-                "title": title,
-                "body": body,
-                "route": "/dashboard",
-                "tokens": tokens,
-            }
-        )
+        notifications.append(_due_notification(user_id, tokens, problem))
     return notifications
 
 
