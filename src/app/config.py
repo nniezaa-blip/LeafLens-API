@@ -29,7 +29,7 @@ class Settings:
     auth_audience: str = "lextari-app"
     debug: bool = False
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
-    ws_poll_interval: int = 5
+    ws_poll_interval: int = 1
 
     @property
     def jwks_url(self) -> str:
@@ -48,7 +48,7 @@ class Settings:
             return os.environ.get(key, default)
 
         try:
-            poll_interval = int(read("WS_POLL_INTERVAL", "5"))
+            poll_interval = int(read("WS_POLL_INTERVAL", "1"))
         except ValueError:
             poll_interval = 5
 
