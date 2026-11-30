@@ -7,4 +7,4 @@ AUTH_ISSUER=lextari-auth
 AUTH_AUDIENCE=lextari-app
 DEBUG=true
 CORS_ORIGINS=http://localhost:3000
-WS_POLL_INTERVAL=5
+WS_POLL_INTERVAL=1
