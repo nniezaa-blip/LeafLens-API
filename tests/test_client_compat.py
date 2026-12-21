@@ -127,7 +127,7 @@ async def test_health_score_for_user(client: AsyncClient) -> None:
         assert resp.status_code == 200
         data = resp.json()
         assert data["score"] >= 80
-        assert data["status"] == "Optimal"
+        assert data["status"] == "Excellent"
         assert set(data["component_scores"]) == {
             "soil_moisture",
             "temperature",

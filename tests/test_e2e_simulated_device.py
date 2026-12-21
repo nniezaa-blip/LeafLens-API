@@ -347,7 +347,7 @@ def _assert_http_journey(client: TestClient, token: str, favoriot: SimulatedFavo
     health = client.get("/api/health-score", headers=headers)
     assert health.status_code == 200
     assert health.json()["score"] == 100.0
-    assert health.json()["status"] == "Optimal"
+    assert health.json()["status"] == "Excellent"
 
     command = client.post(
         "/api/rpc",
@@ -389,7 +389,7 @@ def _assert_websocket_journey(client: TestClient, token: str) -> None:
         assert websocket.receive_json() == {
             "type": "ghs",
             "score": 100.0,
-            "status": "Optimal",
+            "status": "Excellent",
             "stale": False,
         }
 

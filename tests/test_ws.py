@@ -64,7 +64,7 @@ def test_ws_first_message_auth_and_initial_snapshot(monkeypatch) -> None:
         assert ghs == {
             "type": "ghs",
             "score": 100.0,
-            "status": "Optimal",
+            "status": "Excellent",
             "stale": True,
         }
 
