@@ -38,17 +38,17 @@ def _reading_problem(snapshot: dict[str, Any]) -> tuple[str, str, str] | None:
     humidity = _reading(snapshot, "humidity")
     temperature = _reading(snapshot, "temperature")
 
-    if soil is not None and soil < 20:
+    if soil is not None and soil < 30:
         return ("soil_low", "Soil is dry", f"Soil moisture is {soil:.0f}%. Water the plant.")
     if water is not None and 0 < water <= 100 and water < 20:
         return ("water_low", "Water tank is low", f"Water level is {water:.0f}%. Refill soon.")
-    if humidity is not None and humidity < 40:
+    if humidity is not None and humidity < 60:
         return (
             "humidity_low",
             "Humidity is low",
             f"Humidity is {humidity:.0f}%. Check the environment.",
         )
-    if temperature is not None and temperature < 18:
+    if temperature is not None and temperature < 20:
         return ("temperature_low", "Temperature is low", f"Temperature is {temperature:.1f}°C.")
     if temperature is not None and temperature > 30:
         return ("temperature_high", "Temperature is high", f"Temperature is {temperature:.1f}°C.")
